@@ -5,10 +5,10 @@ import { drawProgression } from "../chart.js";
 import { note, sectionTitle, sourceNote } from "../components.js";
 import { chipRow, h, pressable } from "../dom.js";
 import { dayLabel, pt, ptClass } from "../format.js";
-import { borderDiffs, SEMIFINAL_SPOTS, standingSeasons, standingsProgress, teamPlacements, teamShort } from "../model.js";
+import { borderDiffs, SEMIFINAL_SPOTS, stagePlacements, standingSeasons, standingsProgress, teamPlacements, teamShort } from "../model.js";
 import { set, state } from "../store.js";
 
-const STAGES = [["F", "ファイナル"], ["SF", "セミファイナル"], ["R", "レギュラーシーズン"]];
+const STAGES = [["R", "レギュラーシーズン"], ["SF", "セミファイナル"], ["F", "ファイナル"]];
 
 export function viewStandings() {
   const view = state.standingsView;
@@ -90,28 +90,57 @@ function progressLine() {
     h("span", { class: "asof__sub" }, sub));
 }
 
+// 過去シーズンの表の右側の列（今季の COLS と同じ切り替え）
+const PAST_COLS = {
+  standard: { head: ["差", "半荘"], cells: r => [
+    h("td", { class: "sub" }, r.diff == null ? "―" : pt(r.diff)),
+    h("td", { class: "sub" }, r.games ?? "―")] },
+  border: { head: r => [r.champion ? "優勝差" : "ボーダー", "半荘"], cells: r => [
+    h("td", { class: "border " + ptClass(r.border) }, signed(r.border)),
+    h("td", { class: "sub" }, r.games ?? "―")] },
+  placements: { head: ["1着", "2着", "3着", "4着"], cells: r =>
+    [1, 2, 3, 4].map(k => h("td", { class: "sub place" }, r.places ? r.places["r" + k] : "―")) },
+};
+
 // 1ステージの最終順位。cutAfter: 次のステージに進んだチーム数（その下に破線）
-function stageTable(rows, { cutAfter, champion }) {
-  return h("section", { class: "card" }, h("table", { class: "standings" },
-    h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "チーム"), h("th", {}, "ポイント"))),
-    h("tbody", {}, rows.map((r, i) => h("tr", {
+function stageTable(rows, { cutAfter, champion, places, key }) {
+  const cols = PAST_COLS[key];
+  const list = rows.map((r, i) => {
+    // ボーダー差: 圏内は圏外の1位との差、圏外は圏内の最下位との差。ファイナルは優勝チームとの差
+    const border = cutAfter ? r.points - (i < cutAfter ? rows[cutAfter] : rows[cutAfter - 1]).points
+      : champion && i > 0 ? r.points - rows[0].points : null;
+    const p = places[r.team];
+    return { ...r, diff: i ? Math.round((rows[i - 1].points - r.points) * 10) / 10 : null,
+      border: border == null ? null : Math.round(border * 10) / 10, games: p?.games, places: p, champion };
+  });
+  const head = typeof cols.head === "function" ? cols.head({ champion }) : cols.head;
+  return h("section", { class: "card" }, h("table", { class: "standings cols-" + key },
+    h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "チーム"), h("th", {}, "ポイント"), head.map(t => h("th", {}, t)))),
+    h("tbody", {}, list.map((r, i) => h("tr", {
       class: (cutAfter && i === cutAfter ? "is-cut " : "") + (r.team === state.fav ? "is-fav" : ""),
       style: "cursor:pointer", onclick: () => actions.openTeam(r.team),
     },
       h("td", { class: "rank" + (i === 0 ? " rank-1" : "") }, i + 1),
       h("td", { class: "team" }, teamShort(r.team), champion && i === 0 ? h("span", { class: "title-badge" }, "優勝") : null),
-      h("td", { class: "pts " + ptClass(r.points) }, pt(r.points)))))));
+      h("td", { class: "pts " + ptClass(r.points) }, pt(r.points)),
+      cols.cells(r))))));
 }
 
 function pastSeason(season) {
   const st = state.history.standings[season];
-  const out = [];
+  const key = PAST_COLS[state.standingsCols] ? state.standingsCols : "standard";
+  const out = [chipRow(Object.entries(COLS).map(([k, c]) => [k, c.label]), key, v => set({ standingsCols: v }))];
   for (const [stage, label] of STAGES) {
     const rows = st[stage];
     if (!rows?.length) continue;
     const next = stage === "R" ? (st.SF ?? st.F) : stage === "SF" ? st.F : null;
-    out.push(sectionTitle(label), stageTable(rows, { cutAfter: next?.length, champion: stage === "F" }));
+    out.push(sectionTitle(label), stageTable(rows, { cutAfter: next?.length, champion: stage === "F", places: stagePlacements(season, stage), key }));
   }
+  out.push(note({
+    standard: "差は1つ上のチームとのポイント差、半荘はそのステージで戦った半荘数です。",
+    border: "ボーダー差は、進出圏内は圏外の1位との差（リード）、圏外は圏内の最下位との差（届かなかった分）です。ファイナルは優勝チームとの差です。",
+    placements: "着順はそのステージで戦った半荘だけを数えています（各選手の成績をチームごとに合計）。",
+  }[key]));
   out.push(note(`破線より上のチームが次のステージに進出。セミファイナルはレギュラーシーズンの半分、ファイナルはセミファイナルの半分のポイントを持ち越した最終ポイントです${st.SF ? "" : "（このシーズンはセミファイナルがなく、ファイナルはレギュラーシーズンの半分を持ち越し）"}。`),
     sourceNote(["teams"]));
   return out;

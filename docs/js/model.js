@@ -322,6 +322,21 @@ export function rankRates(c) {
     lastAvoidRate: 1 - c.r4 / c.games, avgRank: (c.r1 + 2 * c.r2 + 3 * c.r3 + 4 * c.r4) / c.games, perGame: c.points / c.games };
 }
 
+// 過去シーズンの1ステージでのチームごとの着順回数（各選手の成績をチームごとに合計）。{ team: { games, r1..r4 } }
+export function stagePlacements(season, stage) {
+  const hist = state.history ?? {};
+  const list = stage === "R"
+    ? (hist.archive?.[season] && season !== state.data.season ? hist.archive[season] : hist.wiki?.seasons?.[season])
+    : (hist.archivePost?.[season] ?? hist.wiki?.postseason?.[season])?.[stage];
+  const out = {};
+  for (const r of list ?? []) {
+    if (!r.team) continue;
+    const c = out[r.team] ??= emptyRanks();
+    addRanks(c, r);
+  }
+  return out;
+}
+
 // 今季（レギュラー）の着順。asOf = 結果が載っている最後の日
 export function teamSeasonRanks(team) {
   const c = emptyRanks();
