@@ -297,6 +297,51 @@ export function borderRace(team) {
   return { inside, rank: me.rank, rival: rival.team, rivalRank: rival.rank, diff, remaining, pace: -diff / remaining };
 }
 
+// 着順ごとの平均ポイント（通算）: 過去シーズンの全選手の「1〜4着の回数とポイント」から最小二乗で求める。
+// 2018-19〜2025-26 で 1着 +65.6 / 2〜4着 平均 ▲21.8 ほど。データが無いときはその値を使う
+let avgCache = { key: null, v: null };
+export function placementAverages() {
+  if (avgCache.key === state.history && avgCache.v) return avgCache.v;
+  const rows = Object.values(state.history?.wiki?.seasons ?? {}).flat().filter(r => [1, 2, 3, 4].every(k => r["r" + k] != null) && r.points != null);
+  let v = { top: 65.6, other: -21.8, games: 0 };
+  if (rows.length >= 20) {
+    // 1〜4着それぞれの平均を当てはめる（points ≒ a1*r1 + a2*r2 + a3*r3 + a4*r4）。2〜4着は3つの平均
+    const M = [0, 1, 2, 3].map(() => [0, 0, 0, 0, 0]);
+    for (const r of rows) {
+      const x = [r.r1, r.r2, r.r3, r.r4];
+      for (let i = 0; i < 4; i++) { for (let k = 0; k < 4; k++) M[i][k] += x[i] * x[k]; M[i][4] += x[i] * r.points; }
+    }
+    for (let c = 0; c < 4; c++) {   // ガウスの消去法
+      for (let r = 0; r < 4; r++) if (r !== c) {
+        const f = M[r][c] / M[c][c];
+        for (let k = c; k < 5; k++) M[r][k] -= f * M[c][k];
+      }
+    }
+    const a = M.map((row, i) => row[4] / row[i]);
+    if (a.every(Number.isFinite)) v = { top: a[0], other: (a[1] + a[2] + a[3]) / 3, games: rows.reduce((s, r) => s + r.r1 + r.r2 + r.r3 + r.r4, 0) };
+  }
+  avgCache = { key: state.history, v };
+  return v;
+}
+
+// セミファイナル進出ライン（6位）に並ぶには、残りの半荘のうち何回トップが要るか（相手チームはこの先±0、
+// トップは平均 +top、それ以外は平均 other とみなす）。{ team: { need, left } }  need が left を超えたら届かない計算
+export function topsNeeded() {
+  if (state.data.regularComplete) return {};
+  const rows = [...state.data.standings].sort((a, b) => a.rank - b.rank);
+  const p6 = rows[SEMIFINAL_SPOTS - 1], p7 = rows[SEMIFINAL_SPOTS];
+  if (!p6 || !p7) return {};
+  const { top, other } = placementAverages();
+  const out = {};
+  for (const r of rows) {
+    const left = r.totalGames - r.games;
+    const rival = r.rank <= SEMIFINAL_SPOTS ? p7 : p6;
+    const gap = rival.points - r.points;   // 追いつくのに要るポイント（圏内はマイナス＝リード）
+    out[r.team] = { need: Math.max(0, Math.ceil((gap - other * left) / (top - other))), left };
+  }
+  return out;
+}
+
 // 各チームの今季の着順回数（試合結果から数える）
 export function teamPlacements() {
   const out = {};

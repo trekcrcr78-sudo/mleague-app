@@ -5,7 +5,7 @@ import { drawProgression } from "../chart.js";
 import { note, sectionTitle, sourceNote } from "../components.js";
 import { chipRow, h, pressable } from "../dom.js";
 import { dayLabel, pt, ptClass } from "../format.js";
-import { borderDiffs, SEMIFINAL_SPOTS, stagePlacements, standingSeasons, standingsProgress, teamPlacements, teamShort } from "../model.js";
+import { borderDiffs, placementAverages, SEMIFINAL_SPOTS, stagePlacements, topsNeeded, standingSeasons, standingsProgress, teamPlacements, teamShort } from "../model.js";
 import { set, state } from "../store.js";
 
 const STAGES = [["R", "レギュラーシーズン"], ["SF", "セミファイナル"], ["F", "ファイナル"]];
@@ -32,18 +32,24 @@ const COLS = {
   standard: { label: "標準", head: ["差", "試合"], cells: r => [
     h("td", { class: "sub" }, r.diff == null ? "―" : pt(r.diff)),
     h("td", { class: "sub" }, `${r.games}/${r.totalGames}`)] },
-  border: { label: "ボーダー", head: ["ボーダー", "試合"], cells: (r, x) => [
+  border: { label: "ボーダー", head: ["ボーダー", "必要トップ"], cells: (r, x) => [
     h("td", { class: "border " + ptClass(x.border[r.team]) }, signed(x.border[r.team])),
-    h("td", { class: "sub" }, `${r.games}/${r.totalGames}`)] },
+    needCell(x.need[r.team])] },
   placements: { label: "着順", head: ["1着", "2着", "3着", "4着"], cells: (r, x) =>
     (x.places[r.team] ?? [0, 0, 0, 0]).map(n => h("td", { class: "sub place" }, n)) },
 };
+// 「残り○半荘のうちトップ○回」。残りより多ければ届かない計算
+function needCell(n) {
+  if (!n || !n.left) return h("td", { class: "sub" }, "―");
+  if (n.need > n.left) return h("td", { class: "sub need" }, "届かない");
+  return h("td", { class: "sub need" }, `${n.need}回`, h("small", {}, `/${n.left}`));
+}
 function signed(v) { return v == null ? "―" : v > 0 ? `+${v.toFixed(1)}` : v < 0 ? pt(v) : "0.0"; }
 
 function current() {
   const key = COLS[state.standingsCols] ? state.standingsCols : "standard";
   const cols = COLS[key];
-  const extra = { border: borderDiffs(), places: teamPlacements() };
+  const extra = { border: borderDiffs(), places: teamPlacements(), need: topsNeeded() };
   const table = h("table", { class: "standings cols-" + key },
     h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "チーム"), h("th", {}, "ポイント"), cols.head.map(t => h("th", {}, t)))),
     h("tbody", {}, state.data.standings.map(r => h("tr", { class: (r.rank === SEMIFINAL_SPOTS + 1 ? "is-cut " : "") + (r.team === state.fav ? "is-fav" : ""), style: "cursor:pointer", onclick: () => actions.openTeam(r.team) },
@@ -53,7 +59,7 @@ function current() {
       cols.cells(r, extra)))));
   const colNote = {
     standard: "差は1つ上のチームとのポイント差です。",
-    border: "ボーダー差は、1〜6位は7位との差（リード）、7位以下は6位との差（届くまで）です。",
+    border: (avg => `ボーダー差は、1〜6位は7位との差（リード）、7位以下は6位との差（届くまで）です。必要トップは、残りの半荘のうち何回トップを取れば6位以内に入れるかの目安です（相手チームはこの先±0、トップは平均+${avg.top.toFixed(1)}、2〜4着は平均${pt(avg.other)}として計算。平均は2018-19からの通算成績）。平均的なチームは残りの4回に1回トップを取ります。`)(placementAverages()),
     placements: "着順は今季の試合結果から数えています。試合結果の反映が順位表より少し遅れる間は、試合数と1試合ずれることがあります。",
   }[key];
   return [
