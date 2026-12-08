@@ -342,6 +342,54 @@ export function topsNeeded() {
   return out;
 }
 
+// セミファイナル進出確率（と1位になる確率）。残りの日程どおりに半荘を戦い、各半荘の着順はくじ引き
+// （全チーム同じ強さ）、着順ごとのポイントは今季の実際の結果からランダムに選ぶ。これを RUNS 回くり返す。
+// データが変わるまで結果を使い回す。{ runs, left, teams: { team: { semi, first } } }  semi/first は 0〜1
+const RUNS = 20000;
+let simCache = { key: null, v: null };
+export function raceOdds() {
+  if (simCache.key === state.data) return simCache.v;
+  const rows = [...state.data.standings].sort((a, b) => a.rank - b.rank);
+  const teams = rows.map(r => r.team);
+  const idx = Object.fromEntries(teams.map((t, i) => [t, i]));
+  // 着順ごとのポイントの実例（今季）。少ないうちは通算の平均値を使う
+  const samples = [[], [], [], []];
+  const tables = [];
+  for (const m of allMatches()) {
+    for (const g of m.games) for (const r of g.results) samples[r.rank - 1].push(r.point);
+    const left = m.finished ? 0 : Math.max(0, 2 - m.games.length);
+    if (left && m.teams.every(t => t in idx)) for (let i = 0; i < left; i++) tables.push(m.teams.map(t => idx[t]));
+  }
+  if (samples.some(s => s.length < 30)) [65.6, 9.3, -20.7, -54.1].forEach((v, i) => { samples[i] = [v]; });
+  const n = teams.length, cut = SEMIFINAL_SPOTS;
+  const semi = new Array(n).fill(0), first = new Array(n).fill(0);
+  const base = rows.map(r => r.points);
+  const pts = new Float64Array(n), order = new Array(n);
+  const seat = [0, 1, 2, 3];
+  for (let run = 0; run < (tables.length ? RUNS : 1); run++) {
+    for (let i = 0; i < n; i++) { pts[i] = base[i]; order[i] = i; }
+    for (const tb of tables) {
+      for (let i = 3; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [seat[i], seat[j]] = [seat[j], seat[i]]; }
+      for (let k = 0; k < 4; k++) { const s = samples[k]; pts[tb[seat[k]]] += s[(Math.random() * s.length) | 0]; }
+    }
+    order.sort((a, b) => pts[b] - pts[a]);
+    for (let i = 0; i < cut && i < n; i++) semi[order[i]]++;
+    first[order[0]]++;
+  }
+  const runs = tables.length ? RUNS : 1;
+  const v = { runs, left: tables.length, teams: Object.fromEntries(teams.map((t, i) => [t, { semi: semi[i] / runs, first: first[i] / runs }])) };
+  simCache = { key: state.data, v };
+  return v;
+}
+
+// 確率の表示（0.1%未満は <0.1%、99.9%を超えたら >99.9%。残り試合がなければ確定／なし）
+export function oddsLabel(p, left) {
+  if (!left) return p >= 1 ? "確定" : "なし";
+  if (p < 0.0005) return "<0.1%";
+  if (p > 0.9995) return ">99.9%";
+  return `${(p * 100).toFixed(1)}%`;
+}
+
 // 各チームの今季の着順回数（試合結果から数える）
 export function teamPlacements() {
   const out = {};

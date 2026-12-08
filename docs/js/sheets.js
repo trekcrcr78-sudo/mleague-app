@@ -4,7 +4,7 @@ import { actions } from "./actions.js";
 import { asOfLine, awardValue, gameBlock, note, playerLink, sourceNote, stat, teamLink, teamTag, titleBadges } from "./components.js";
 import { $, h, pressable, segmented } from "./dom.js";
 import { dayLabel, dec2, int, pct, pt, ptClass } from "./format.js";
-import { aggregate, allMatches, currentPlayer, isActive, playerLog, postseasonRows, seasonRows, STAGE_NAME, borderRace, placementAverages, topsNeeded, teamCareerRows, teamName, teamOfPlayer, teamPostRows, tableNo, teamSeasonRanks, teamShort, teamTotal, titlesOf, yakumanOf } from "./model.js";
+import { aggregate, allMatches, currentPlayer, isActive, playerLog, postseasonRows, seasonRows, STAGE_NAME, borderRace, oddsLabel, placementAverages, raceOdds, topsNeeded, teamCareerRows, teamName, teamOfPlayer, teamPostRows, tableNo, teamSeasonRanks, teamShort, teamTotal, titlesOf, yakumanOf } from "./model.js";
 import { set, setFav, state } from "./store.js";
 
 let current = null; // 開いているシートの描画関数（データ更新時に描き直す）
@@ -276,6 +276,7 @@ function borderRaceCard(t) {
       h("div", { class: "race__row" },
         h("span", {}, `${b.rank}位・${b.rivalRank}位 ${teamShort(b.rival)} との差`), h("b", { class: ptClass(b.diff) }, signed(b.diff))),
       h("div", { class: "race__row" }, h("span", {}, "残り"), h("b", {}, `${b.remaining}半荘`)),
+      (o => o ? h("div", { class: "race__row race__odds" }, h("span", {}, "セミファイナル進出確率"), h("b", {}, oddsLabel(o.semi, raceOdds().left))) : null)(raceOdds().teams[t]),
       h("div", { class: "race__pace" },
         b.inside
           ? [h("span", {}, "1半荘平均 "), h("b", { class: b.pace < 0 ? "neg" : "" }, pt(b.pace)), h("span", {}, " までなら6位以内を守れる計算")]
