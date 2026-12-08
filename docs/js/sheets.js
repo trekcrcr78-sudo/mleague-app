@@ -4,7 +4,7 @@ import { actions } from "./actions.js";
 import { asOfLine, awardValue, gameBlock, note, playerLink, sourceNote, stat, teamLink, teamTag, titleBadges } from "./components.js";
 import { $, h, pressable, segmented } from "./dom.js";
 import { dayLabel, dec2, int, pct, pt, ptClass } from "./format.js";
-import { aggregate, allMatches, currentPlayer, isActive, playerLog, postseasonRows, seasonRows, STAGE_NAME, borderRace, teamCareerRows, teamName, teamOfPlayer, teamPostRows, tableNo, teamSeasonRanks, teamShort, teamTotal, titlesOf, yakumanOf } from "./model.js";
+import { aggregate, allMatches, currentPlayer, isActive, playerLog, postseasonRows, seasonRows, STAGE_NAME, borderRace, placementAverages, topsNeeded, teamCareerRows, teamName, teamOfPlayer, teamPostRows, tableNo, teamSeasonRanks, teamShort, teamTotal, titlesOf, yakumanOf } from "./model.js";
 import { set, setFav, state } from "./store.js";
 
 let current = null; // 開いているシートの描画関数（データ更新時に描き直す）
@@ -280,8 +280,20 @@ function borderRaceCard(t) {
         b.inside
           ? [h("span", {}, "1半荘平均 "), h("b", { class: b.pace < 0 ? "neg" : "" }, pt(b.pace)), h("span", {}, " までなら6位以内を守れる計算")]
           : [h("span", {}, "1半荘平均 "), h("b", { class: "pos" }, `+${b.pace.toFixed(1)}`), h("span", {}, " で6位に届く計算")]),
-      h("div", { class: "race__note" }, `（${b.inside ? "7位" : "6位"}がこの先±0で進んだ場合）`)),
+      topsLine(t, b),
+      h("div", { class: "race__note" }, (avg => `（${b.inside ? "7位" : "6位"}がこの先±0、トップは平均+${avg.top.toFixed(1)}、2〜4着は平均${pt(avg.other)}で計算）`)(placementAverages()))),
   ];
+}
+
+// 残りの半荘のうち何回トップを取ればよいか（チーム順位の「必要トップ」と同じ計算）
+function topsLine(t, b) {
+  const n = topsNeeded()[t];
+  if (!n?.left) return null;
+  if (n.need > n.left) return h("div", { class: "race__pace" }, h("span", {}, "残り全部トップでも届かない計算"));
+  return h("div", { class: "race__tops" },
+    h("div", {}, h("span", {}, "トップ "), h("b", { class: b.inside ? "" : "pos" }, `${b.inside ? "" : "あと"}${n.need}回`),
+      h("span", {}, b.inside ? " で6位以内を守れる計算" : " で届く計算")),
+    h("div", { class: "race__rate" }, `残り${n.left}半荘のトップ率 ${(n.need / n.left * 100).toFixed(1)}%`));
 }
 
 // シーズン・ポイント・1〜4着の表（レギュラーとポストシーズンで共通）。sub = シーズンの下に出す小さな文字

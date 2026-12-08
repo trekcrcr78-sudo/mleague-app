@@ -482,5 +482,15 @@ button { font: inherit; color: inherit; }
 .chart:focus, .legend__btn:focus { outline: none; }
 .legend__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.standings.cols-border td.need { white-space: nowrap; }
-.standings.cols-border td.need small { margin-left: 1px; font-size: 10.5px; color: var(--muted); }
+.standings.cols-border td.need { white-space: nowrap; padding-left: 4px; }
+.standings.cols-border td.need b { font-weight: 700; color: var(--ink); }
+.standings.cols-border td.need small { font-size: 10.5px; color: var(--muted); }
+.standings.cols-border th { line-height: 1.15; }
+.standings.cols-border th:last-child { white-space: normal; }
+.standings.cols-border td, .standings.cols-border th { padding-left: 5px; padding-right: 8px; }
+.standings.cols-border td.team { overflow: hidden; text-overflow: ellipsis; max-width: 7.5em; }
+
+.race__tops { margin-top: 6px; font-size: 13.5px; color: var(--ink-2); }
+.race__tops b { font-size: 20px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.race__tops b.pos { color: var(--pos); }
+.race__rate { margin-top: 2px; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }

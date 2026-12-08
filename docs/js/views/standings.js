@@ -32,7 +32,7 @@ const COLS = {
   standard: { label: "標準", head: ["差", "試合"], cells: r => [
     h("td", { class: "sub" }, r.diff == null ? "―" : pt(r.diff)),
     h("td", { class: "sub" }, `${r.games}/${r.totalGames}`)] },
-  border: { label: "ボーダー", head: ["ボーダー", "必要トップ"], cells: (r, x) => [
+  border: { label: "ボーダー", head: ["ボーダー", ["必要", h("br"), "トップ"]], cells: (r, x) => [
     h("td", { class: "border " + ptClass(x.border[r.team]) }, signed(x.border[r.team])),
     needCell(x.need[r.team])] },
   placements: { label: "着順", head: ["1着", "2着", "3着", "4着"], cells: (r, x) =>
@@ -41,8 +41,8 @@ const COLS = {
 // 「残り○半荘のうちトップ○回」。残りより多ければ届かない計算
 function needCell(n) {
   if (!n || !n.left) return h("td", { class: "sub" }, "―");
-  if (n.need > n.left) return h("td", { class: "sub need" }, "届かない");
-  return h("td", { class: "sub need" }, `${n.need}回`, h("small", {}, `/${n.left}`));
+  if (n.need > n.left) return h("td", { class: "sub need" }, "届かず");
+  return h("td", { class: "sub need" }, h("b", {}, n.need), h("small", {}, `/${n.left}`));
 }
 function signed(v) { return v == null ? "―" : v > 0 ? `+${v.toFixed(1)}` : v < 0 ? pt(v) : "0.0"; }
 
@@ -59,7 +59,7 @@ function current() {
       cols.cells(r, extra)))));
   const colNote = {
     standard: "差は1つ上のチームとのポイント差です。",
-    border: (avg => `ボーダー差は、1〜6位は7位との差（リード）、7位以下は6位との差（届くまで）です。必要トップは、残りの半荘のうち何回トップを取れば6位以内に入れるかの目安です（相手チームはこの先±0、トップは平均+${avg.top.toFixed(1)}、2〜4着は平均${pt(avg.other)}として計算。平均は2018-19からの通算成績）。平均的なチームは残りの4回に1回トップを取ります。`)(placementAverages()),
+    border: (avg => `ボーダー差は、1〜6位は7位との差（リード）、7位以下は6位との差（届くまで）です。必要トップ（例: 14/46）は、残り46半荘のうちトップを14回取れば6位以内に入れる、という目安です（相手チームはこの先±0、トップは平均+${avg.top.toFixed(1)}、2〜4着は平均${pt(avg.other)}として計算。平均は2018-19からの通算成績）。`)(placementAverages()),
     placements: "着順は今季の試合結果から数えています。試合結果の反映が順位表より少し遅れる間は、試合数と1試合ずれることがあります。",
   }[key];
   return [
