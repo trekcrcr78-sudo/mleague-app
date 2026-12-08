@@ -103,6 +103,7 @@ export function drawProgression(wrap, legend) {
   const hide = () => { cross.setAttribute("visibility", "hidden"); dots.replaceChildren(); hideTooltip(); };
   hit.addEventListener("pointermove", show);
   hit.addEventListener("pointerdown", show);
+  svg.addEventListener("contextmenu", e => e.preventDefault());   // 長押しのメニューを出さない
   hit.addEventListener("pointerleave", hide);
   hit.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") setTimeout(hide, 1800); });
   wrap.replaceChildren(svg);
