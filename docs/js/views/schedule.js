@@ -109,7 +109,6 @@ export function viewSchedule() {
   if (!state.month || !months.includes(state.month)) {
     const cur = today.slice(0, 7);
     state.month = months.includes(cur) ? cur : (cur < months[0] ? months[0] : months[months.length - 1]);
-    state.scrollToday = true;
   }
   const pick = (patch) => set(patch);
   out.push(sectionTitle("シーズン日程"), h("div", { class: "month-nav" },
@@ -123,18 +122,21 @@ export function viewSchedule() {
   if (state.scheduleFilter === "fav" && state.fav) list = list.filter(m => m.teams.includes(state.fav));
   const byDate = new Map();
   for (const m of list) { if (!byDate.has(m.date)) byDate.set(m.date, []); byDate.get(m.date).push(m); }
-  const card = h("section", { class: "card" }, [...byDate].map(([d, ms]) => {
+  const dayRow = ([d, ms]) => {
     const dw = dowOf(d);
-    return h("div", { class: "day" + (d === today ? " is-today" : "") },
+    return h("div", { class: "day" + (d === today ? " is-today" : "") + (d < today ? " is-past" : "") },
       h("div", { class: "day__date" }, h("div", { class: "day__md" }, mdLabel(d)), h("div", { class: "day__dow" + (dw === 6 ? " sat" : dw === 0 ? " sun" : "") }, DOW[dw]),
         favDays.has(d) ? h("span", { class: "day__fav", title: `${teamShort(state.fav)}の試合あり` }) : null),
       h("div", { class: "matches" }, ms.map(row)));
-  }));
+  };
+  // 今の月は、今日以降の対局を先に、そのあとに「過去の対局」（月初から順）を並べる
+  const days = [...byDate];
+  const upcoming = days.filter(([d]) => d >= today);
+  const past = days.filter(([d]) => d < today);
+  const split = state.month === today.slice(0, 7) && upcoming.length && past.length;
+  const card = h("section", { class: "card" }, split
+    ? [...upcoming.map(dayRow), h("div", { class: "day-sep" }, "過去の対局"), ...past.map(dayRow)]
+    : days.map(dayRow));
   out.push(byDate.size ? card : h("p", { class: "empty" }, "この月の試合はありません"), note("終了した試合をタップすると結果が見られます。"));
   return out;
-}
-
-export function afterSchedule() {
-  const t = document.querySelector(".day.is-today");
-  if (t && state.scrollToday) { t.scrollIntoView({ block: "center" }); state.scrollToday = false; }
 }

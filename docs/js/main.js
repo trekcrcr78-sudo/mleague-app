@@ -7,13 +7,13 @@ import { todayStr, jstNow } from "./format.js";
 import { allMatches } from "./model.js";
 import { initSheets, redrawSheet } from "./sheets.js";
 import { loadJSON, set, state, subscribe } from "./store.js";
-import { afterSchedule, viewSchedule } from "./views/schedule.js";
+import { viewSchedule } from "./views/schedule.js";
 import { afterStandings, viewStandings } from "./views/standings.js";
 import { viewPlayers } from "./views/players.js";
 import { viewResults } from "./views/results.js";
 
 const VIEWS = {
-  schedule: { title: "日程", render: viewSchedule, after: afterSchedule },
+  schedule: { title: "日程", render: viewSchedule },
   standings: { title: "チーム順位", render: viewStandings, after: afterStandings },
   players: { title: "個人成績", render: viewPlayers },
   results: { title: "試合結果", render: viewResults },
